@@ -3,57 +3,108 @@ plan_id: 001-persistent-tasks-in-postgres-with-a-web
 spec: 001-persistent-tasks-in-postgres-with-a-web
 feature: Persistent tasks in Postgres with a web UI to view and create them
 gitops_app: ika100-demo/taskboard29-gitops
-status: draft
+status: completed
 repos:
-  - id: taskboard29-gitops
-    shape: gitops-app
-    summary: Declare the postgres database, give it to the Task API and wire the web site to the API
-    acs: [AC-001.1, AC-001.3, AC-001.5]
-    order: before-merge
-    gitops:
-      - {resource: postgres, type: database}
-      - {uses: postgres, component: taskboard29-api}
-      - {env: {TASK_API_URL: 'http://taskboard29-api'}, component: taskboard29-web}
-    depends_on: []
-    done: false
-  - id: taskboard29-api
-    shape: service-python
-    summary: Keep tasks in Postgres and report the database in readiness
-    acs: [AC-001.1, AC-001.2, AC-001.5, AC-001.6]
-    criteria:
-      - 'Given tasks A and then B were created with `POST /tasks`, when every instance of the service is restarted against the same database and a client sends `GET /tasks`, then the response is `200` with a JSON array that contains A before B, each with the same `id`, `title` and `due_date` the create response returned (system AC-001.1) (replaces AC-001.7)'
-      - 'Given two instances of the service use the same database, when a task is created with `POST /tasks` on one of them, then `GET /tasks` on the other lists it, in creation order, with the same `id`, `title` and `due_date` (system AC-001.1)'
-      - 'Given the database cannot be reached, when a client sends `POST /tasks` with a valid body or `GET /tasks`, then the response arrives within 10 seconds with status `503` and the JSON body `{"detail": "The task store is unavailable."}`, and once the database is back `GET /tasks` does not list the rejected task (system AC-001.2)'
-      - 'Given the database cannot be reached, including while the service starts, when the platform calls `GET /ready` and `GET /health`, then `/ready` answers `503` with `{"status": "not ready"}` and `/health` answers `200`; the process keeps running (system AC-001.2)'
-      - 'Given the database was unreachable and becomes reachable again, when `GET /ready` is called, then it answers `200` within 30 seconds without a restart of the service, and `POST /tasks` and `GET /tasks` answer `201` and `200` again (system AC-001.2)'
-      - 'Given the service is running, when a client sends `POST /tasks` with `{"title": "Buy milk", "due_date": "2026-12-31"}` or `{"title": "Buy milk", "due_date": null}` and it answers `201`, then the next `GET /tasks` lists that task as its last element with the same `id`, `title` and `due_date` (system AC-001.5)'
-      - 'Given the service is running, when a client sends `POST /tasks` with `title` missing, `""` or 201 characters long, then the response is `422` with a `detail` entry whose `loc` is `["body", "title"]`, whose `type` is `missing`, `string_too_short` or `string_too_long` respectively and whose `msg` is a non-empty string, and no task is stored (system AC-001.6)'
-    arguments: |
-      The database arrives as DATABASE_URL and PG* from `uses: postgres` (CloudNativePG Secret). The table is created by the
-      service itself, idempotently, on the first successful connection, never as a startup step that can fail the process.
-      Creation order is kept by a server-side sequence column, not by the uuid `id`. Request/response shapes and validation
-      of the Task API's spec 001 stay unchanged; only its AC-001.7 is replaced. Smoke tests keep `smoke-<uuid>` titles.
-    depends_on: []
-    done: false
-  - id: taskboard29-web
-    shape: web-nextjs
-    summary: Start page that lists the tasks and creates a task through the Task API
-    acs: [AC-001.3, AC-001.4, AC-001.5, AC-001.6, AC-001.7]
-    criteria:
-      - 'Given `GET {TASK_API_URL}/tasks` answers `200` with tasks, when a person opens the start page `/`, then the page lists every returned task in the returned order (oldest first), each showing its `title` and, when `due_date` is not null, the date as `YYYY-MM-DD`; a task with `due_date` null shows no date (system AC-001.3)'
-      - 'Given `GET {TASK_API_URL}/tasks` answers `200` with `[]`, when a person opens the start page, then the page shows the text "No tasks yet." and the create form with a title field and a date input for the due date (system AC-001.4)'
-      - 'Given the start page is open, when a person enters the title "Buy milk", optionally picks a due date and submits, then the web server sends `POST {TASK_API_URL}/tasks` with `{"title": "Buy milk", "due_date": "YYYY-MM-DD" or null}`, and on `201` the returned task appears at the end of the list without a page reload and the title field is empty again (system AC-001.5)'
-      - 'Given the start page is open, when a person submits an empty or whitespace-only title or one longer than 200 characters, then the page shows "Enter a title of 1 to 200 characters." next to the title field, keeps the entered values and sends no request to the Task API (system AC-001.6)'
-      - 'Given the Task API answers `POST /tasks` with `422` and a `detail` entry whose `loc` ends in `title`, when the form shows the response, then the page shows that entry `msg` next to the title field and keeps the entered values; an entry whose `loc` ends in `due_date` shows its `msg` next to the date input (system AC-001.6)'
-      - 'Given `GET {TASK_API_URL}/tasks` cannot be reached, takes longer than 5 seconds, or answers anything but `200` with a JSON array, when a person opens the start page, then the page shows "Tasks could not be loaded. Try again later." and no task list (system AC-001.7)'
-      - 'Given `POST {TASK_API_URL}/tasks` cannot be reached, takes longer than 5 seconds, or answers any status other than `201` and `422` (for example `503`), when a person submits a valid task, then the page shows "The task could not be saved. Try again." with no field message and keeps the entered values (system AC-001.7)'
-    arguments: |
-      TASK_API_URL (default http://localhost:8080 for local runs) is read on the server only; the browser talks to the web
-      server (a Server Action or a route handler of this repo), never to the Task API, because the API is reached by its
-      in-cluster service name. Document TASK_API_URL in docs/env-vars.md. Smoke tests that create tasks are @smoke @writes
-      with `smoke-<uuid>` titles; keep a read-only @smoke check that the start page loads.
-    depends_on: []
-    done: false
+- id: taskboard29-gitops
+  shape: gitops-app
+  summary: Declare the postgres database, give it to the Task API and wire the web site to the API
+  acs:
+  - AC-001.1
+  - AC-001.3
+  - AC-001.5
+  order: before-merge
+  gitops:
+  - resource: postgres
+    type: database
+  - uses: postgres
+    component: taskboard29-api
+  - env:
+      TASK_API_URL: http://taskboard29-api
+    component: taskboard29-web
+  depends_on: []
+  done: true
+- id: taskboard29-api
+  shape: service-python
+  summary: Keep tasks in Postgres and report the database in readiness
+  acs:
+  - AC-001.1
+  - AC-001.2
+  - AC-001.5
+  - AC-001.6
+  criteria:
+  - Given tasks A and then B were created with `POST /tasks`, when every instance of the service is restarted
+    against the same database and a client sends `GET /tasks`, then the response is `200` with a JSON
+    array that contains A before B, each with the same `id`, `title` and `due_date` the create response
+    returned (system AC-001.1) (replaces AC-001.7)
+  - Given two instances of the service use the same database, when a task is created with `POST /tasks`
+    on one of them, then `GET /tasks` on the other lists it, in creation order, with the same `id`, `title`
+    and `due_date` (system AC-001.1)
+  - 'Given the database cannot be reached, when a client sends `POST /tasks` with a valid body or `GET
+    /tasks`, then the response arrives within 10 seconds with status `503` and the JSON body `{"detail":
+    "The task store is unavailable."}`, and once the database is back `GET /tasks` does not list the rejected
+    task (system AC-001.2)'
+  - 'Given the database cannot be reached, including while the service starts, when the platform calls
+    `GET /ready` and `GET /health`, then `/ready` answers `503` with `{"status": "not ready"}` and `/health`
+    answers `200`; the process keeps running (system AC-001.2)'
+  - Given the database was unreachable and becomes reachable again, when `GET /ready` is called, then
+    it answers `200` within 30 seconds without a restart of the service, and `POST /tasks` and `GET /tasks`
+    answer `201` and `200` again (system AC-001.2)
+  - 'Given the service is running, when a client sends `POST /tasks` with `{"title": "Buy milk", "due_date":
+    "2026-12-31"}` or `{"title": "Buy milk", "due_date": null}` and it answers `201`, then the next `GET
+    /tasks` lists that task as its last element with the same `id`, `title` and `due_date` (system AC-001.5)'
+  - Given the service is running, when a client sends `POST /tasks` with `title` missing, `""` or 201
+    characters long, then the response is `422` with a `detail` entry whose `loc` is `["body", "title"]`,
+    whose `type` is `missing`, `string_too_short` or `string_too_long` respectively and whose `msg` is
+    a non-empty string, and no task is stored (system AC-001.6)
+  arguments: |
+    The database arrives as DATABASE_URL and PG* from `uses: postgres` (CloudNativePG Secret). The table is created by the
+    service itself, idempotently, on the first successful connection, never as a startup step that can fail the process.
+    Creation order is kept by a server-side sequence column, not by the uuid `id`. Request/response shapes and validation
+    of the Task API's spec 001 stay unchanged; only its AC-001.7 is replaced. Smoke tests keep `smoke-<uuid>` titles.
+  depends_on: []
+  done: true
+- id: taskboard29-web
+  shape: web-nextjs
+  summary: Start page that lists the tasks and creates a task through the Task API
+  acs:
+  - AC-001.3
+  - AC-001.4
+  - AC-001.5
+  - AC-001.6
+  - AC-001.7
+  criteria:
+  - Given `GET {TASK_API_URL}/tasks` answers `200` with tasks, when a person opens the start page `/`,
+    then the page lists every returned task in the returned order (oldest first), each showing its `title`
+    and, when `due_date` is not null, the date as `YYYY-MM-DD`; a task with `due_date` null shows no date
+    (system AC-001.3)
+  - Given `GET {TASK_API_URL}/tasks` answers `200` with `[]`, when a person opens the start page, then
+    the page shows the text "No tasks yet." and the create form with a title field and a date input for
+    the due date (system AC-001.4)
+  - 'Given the start page is open, when a person enters the title "Buy milk", optionally picks a due date
+    and submits, then the web server sends `POST {TASK_API_URL}/tasks` with `{"title": "Buy milk", "due_date":
+    "YYYY-MM-DD" or null}`, and on `201` the returned task appears at the end of the list without a page
+    reload and the title field is empty again (system AC-001.5)'
+  - Given the start page is open, when a person submits an empty or whitespace-only title or one longer
+    than 200 characters, then the page shows "Enter a title of 1 to 200 characters." next to the title
+    field, keeps the entered values and sends no request to the Task API (system AC-001.6)
+  - Given the Task API answers `POST /tasks` with `422` and a `detail` entry whose `loc` ends in `title`,
+    when the form shows the response, then the page shows that entry `msg` next to the title field and
+    keeps the entered values; an entry whose `loc` ends in `due_date` shows its `msg` next to the date
+    input (system AC-001.6)
+  - Given `GET {TASK_API_URL}/tasks` cannot be reached, takes longer than 5 seconds, or answers anything
+    but `200` with a JSON array, when a person opens the start page, then the page shows "Tasks could
+    not be loaded. Try again later." and no task list (system AC-001.7)
+  - Given `POST {TASK_API_URL}/tasks` cannot be reached, takes longer than 5 seconds, or answers any status
+    other than `201` and `422` (for example `503`), when a person submits a valid task, then the page
+    shows "The task could not be saved. Try again." with no field message and keeps the entered values
+    (system AC-001.7)
+  arguments: |
+    TASK_API_URL (default http://localhost:8080 for local runs) is read on the server only; the browser talks to the web
+    server (a Server Action or a route handler of this repo), never to the Task API, because the API is reached by its
+    in-cluster service name. Document TASK_API_URL in docs/env-vars.md. Smoke tests that create tasks are @smoke @writes
+    with `smoke-<uuid>` titles; keep a read-only @smoke check that the start page loads.
+  depends_on: []
+  done: true
 ---
 
 ## taskboard29-gitops — Declare the postgres database, give it to the Task API and wire the web site to the API

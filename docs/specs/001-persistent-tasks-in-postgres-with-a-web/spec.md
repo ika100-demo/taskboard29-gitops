@@ -1,7 +1,7 @@
 ---
 spec_id: 001-persistent-tasks-in-postgres-with-a-web
 title: Persistent tasks in Postgres with a web UI to view and create them
-status: approved
+status: done
 priority: P1
 shape: gitops-app
 environments: [dev]
@@ -71,3 +71,5 @@ As a user of the taskboard, I want to create a task with a title and an optional
 - 2026-11-29 priority P1 proposed: P1: normal bug or feature
 - 2026-11-29 amended: open question on access answered (yes, dev only: no sign-in, access control in a follow-up spec), recorded as a non-goal and `environments: [dev]`
 - 2026-11-29 approved
+- 2026-11-29 building
+- 2026-11-29 done
